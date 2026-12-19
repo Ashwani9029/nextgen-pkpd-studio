@@ -38,10 +38,8 @@ def export_300dpi_button(fig, filename, label="📥 Download 300 DPI PNG"):
             mime="image/png",
             key=f"dl_300_{filename}",
         )
-    except Exception:
-        st.caption("⚠️ Add `kaleido` to `requirements.txt` and reboot the app to enable 300 DPI PNG export.")
-
-
+    except Exception as e:
+        st.caption(f"⚠️ 300 DPI export error: `{e}`")
 st.markdown(
     """
     <style>
