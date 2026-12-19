@@ -23,7 +23,22 @@ from models import (
     simulate_pkpd,
     wagner_nelson_fa,
 )
+st.set_page_config(page_title="PharmIQ Studio", layout="wide")
 
+
+def export_300dpi_button(fig, filename, label="📥 Download 300 DPI PNG"):
+    """Renders a download button for a high-resolution (300 DPI) PNG of any Plotly figure."""
+    try:
+        img_bytes = fig.to_image(format="png", scale=3, width=1000, height=600)
+        st.download_button(
+            label=label,
+            data=img_bytes,
+            file_name=f"{filename}.png",
+            mime="image/png",
+            key=f"dl_300_{filename}",
+        )
+    except Exception:
+        st.caption("⚠️ Add `kaleido` to `requirements.txt` and reboot the app to enable 300 DPI PNG export.")
 st.markdown(
     """
     <style>
