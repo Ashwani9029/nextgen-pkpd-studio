@@ -378,10 +378,6 @@ with tab3:
                 2,
             )
             edited_df = st.data_editor(df_design, num_rows="fixed", use_container_width=True)
-            st.download_button(
-                "Download Screening Matrix CSV",
-                edited_df.to_csv(index=False).encode("utf-8"),
-                "screening_design.csv",
                 st.download_button(
                 "Download Screening Matrix CSV",
                 edited_df.to_csv(index=False).encode("utf-8"),
