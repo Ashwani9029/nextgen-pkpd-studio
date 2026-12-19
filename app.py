@@ -272,4 +272,4 @@ with tab2:
                     yaxis_title="Cumulative Release (%)",
                     height=320,
                     margin=dict(l=40, r=20, t=45, b=40),
-                    legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1
+                    legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
