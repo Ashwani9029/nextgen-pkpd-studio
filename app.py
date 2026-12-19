@@ -378,9 +378,190 @@ with tab3:
                 2,
             )
             edited_df = st.data_editor(df_design, num_rows="fixed", use_container_width=True)
-                st.download_button(
+            st.download_button(
                 "Download Screening Matrix CSV",
                 edited_df.to_csv(index=False).encode("utf-8"),
                 "screening_design.csv",
                 "text/csv",
             )
+            factor_cols = [c for c in edited_df.columns if c != "Response_Y"]
+            title_prefix = scr_type
+
+        else:
+            rsm_type = st.selectbox(
+                "Choose RSM Design",
+                [
+                    "Central Composite Design (CCD)",
+                    "Box-Behnken Design (BBD)",
+                    "Doehlert Design (Hexagonal)",
+                ],
+            )
+            if rsm_type.startswith("Central"):
+                df_rsm = generate_ccd(n_factors=2, alpha=1.414, center_points=3)
+            elif rsm_type.startswith("Box"):
+                df_rsm = generate_bbd(center_points=3)
+            else:
+                df_rsm = generate_doehlert(center_points=2)
+
+            df_rsm["Response_Y"] = np.round(
+                82
+                - 6 * df_rsm["X1"]
+                - 4 * df_rsm["X2"]
+                - 5 * (df_rsm["X1"] ** 2)
+                - 4 * (df_rsm["X2"] ** 2)
+                + 3 * df_rsm["X1"] * df_rsm["X2"],
+                2,
+            )
+            edited_df = st.data_editor(df_rsm, num_rows="dynamic", use_container_width=True)
+            st.download_button(
+                "Download RSM Matrix CSV",
+                edited_df.to_csv(index=False).encode("utf-8"),
+                "rsm_design.csv",
+                "text/csv",
+            )
+            factor_cols = [c for c in edited_df.columns if c != "Response_Y"]
+            title_prefix = rsm_type
+
+        # 4-PLOT OPTIMIZATION DASHBOARD (2 x 2 GRID)
+        if len(edited_df) >= 6 and {"X1", "X2"}.issubset(edited_df.columns):
+            coeffs, r2_doe, _ = fit_quadratic_rsm(
+                edited_df["X1"], edited_df["X2"], edited_df["Response_Y"]
+            )
+            st.success(f"Fitted Model (**{title_prefix}**, X1–X2) — **R² = {r2_doe:.4f}**")
+
+            g1 = np.linspace(edited_df["X1"].min(), edited_df["X1"].max(), 35)
+            g2 = np.linspace(edited_df["X2"].min(), edited_df["X2"].max(), 35)
+            G1, G2 = np.meshgrid(g1, g2)
+            Z = (
+                coeffs[0]
+                + coeffs[1] * G1
+                + coeffs[2] * G2
+                + coeffs[3] * G1**2
+                + coeffs[4] * G2**2
+                + coeffs[5] * G1 * G2
+            )
+
+            row1_col1, row1_col2 = st.columns(2)
+            row2_col1, row2_col2 = st.columns(2)
+
+            with row1_col1:
+                fig_contour = go.Figure(
+                    data=go.Contour(
+                        x=g1, y=g2, z=Z, colorscale="Viridis",
+                        contours=dict(showlabels=True, labelfont=dict(size=10, color="white")),
+                    )
+                )
+                fig_contour.update_layout(
+                    title="1. 2D Contour Plot (Design Space)",
+                    xaxis_title="X1 (coded)", yaxis_title="X2 (coded)", height=400,
+                )
+                st.plotly_chart(fig_contour, use_container_width=True)
+
+            with row1_col2:
+                fig_3d = go.Figure(data=[go.Surface(x=G1, y=G2, z=Z, colorscale="Viridis")])
+                fig_3d.update_layout(
+                    title="2. 3D Response Surface Plot",
+                    scene=dict(xaxis_title="X1 (coded)", yaxis_title="X2 (coded)", zaxis_title="Response_Y"),
+                    height=400,
+                )
+                st.plotly_chart(fig_3d, use_container_width=True)
+
+            with row2_col1:
+                x1_line = np.linspace(edited_df["X1"].min(), edited_df["X1"].max(), 25)
+                x2_low = float(edited_df["X2"].min())
+                x2_high = float(edited_df["X2"].max())
+                y_low = (
+                    coeffs[0] + coeffs[1] * x1_line + coeffs[2] * x2_low
+                    + coeffs[3] * x1_line**2 + coeffs[4] * x2_low**2 + coeffs[5] * x1_line * x2_low
+                )
+                y_high = (
+                    coeffs[0] + coeffs[1] * x1_line + coeffs[2] * x2_high
+                    + coeffs[3] * x1_line**2 + coeffs[4] * x2_high**2 + coeffs[5] * x1_line * x2_high
+                )
+                fig_inter = go.Figure()
+                fig_inter.add_trace(go.Scatter(
+                    x=x1_line, y=y_low, mode="lines+markers",
+                    name=f"X2 Low ({x2_low:.2f})", line=dict(color="#1f77b4", width=2.5),
+                ))
+                fig_inter.add_trace(go.Scatter(
+                    x=x1_line, y=y_high, mode="lines+markers",
+                    name=f"X2 High ({x2_high:.2f})", line=dict(color="#d62728", width=2.5, dash="dash"),
+                ))
+                fig_inter.update_layout(
+                    title="3. Interaction Plot (X1 × X2)",
+                    xaxis_title="X1 (coded)", yaxis_title="Predicted Response_Y",
+                    height=380, hovermode="x unified",
+                )
+                st.plotly_chart(fig_inter, use_container_width=True)
+
+            with row2_col2:
+                if doe_category.startswith("Screening"):
+                    effects = calculate_main_effects(edited_df[factor_cols], edited_df["Response_Y"])
+                    pareto_x, pareto_y = effects.values, effects.index
+                    pareto_title = "4. Pareto Chart (Main Effects)"
+                else:
+                    term_names = ["X1", "X2", "X1²", "X2²", "X1·X2"]
+                    term_mags = [abs(float(c)) for c in coeffs[1:]]
+                    order = np.argsort(term_mags)
+                    pareto_x = [term_mags[i] for i in order]
+                    pareto_y = [term_names[i] for i in order]
+                    pareto_title = "4. Pareto Chart (|Model Coefficients|)"
+
+                fig_pareto = go.Figure(
+                    go.Bar(x=pareto_x, y=pareto_y, orientation="h", marker_color="#2563eb")
+                )
+                fig_pareto.update_layout(
+                    title=pareto_title,
+                    xaxis_title="|Effect Size / Coefficient|", yaxis_title="Term", height=380,
+                )
+                st.plotly_chart(fig_pareto, use_container_width=True)
+
+# ==========================================================
+# TAB 4: PRE-FORMULATION & STABILITY
+# ==========================================================
+with tab4:
+    p1, p2, p3 = st.tabs(["Spreading Coefficient", "Freundlich Adsorption", "Arrhenius Shelf-Life"])
+    with p1:
+        st.write("Formula: **$S = \\gamma_S - (\\gamma_L + \\gamma_{LS})$** (where $S > 0$ indicates spontaneous spreading).")
+        ys = st.number_input("Surface Tension of Substrate γ_S (mN/m)", 0.0, 200.0, 72.0)
+        yl = st.number_input("Surface Tension of Liquid γ_L (mN/m)", 0.0, 200.0, 25.0)
+        yls = st.number_input("Interfacial Tension γ_LS (mN/m)", 0.0, 200.0, 12.0)
+        s_val = ys - (yl + yls)
+        st.metric("Spreading Coefficient (S)", f"{s_val:.2f} mN/m")
+        if s_val > 0:
+            st.success("S > 0: Liquid spreads spontaneously over the substrate.")
+        elif s_val == 0:
+            st.info("S = 0: Equilibrium state.")
+        else:
+            st.warning("S < 0: Liquid does NOT spread spontaneously (forms a lens/bead).")
+
+    with p2:
+        default_ads = pd.DataFrame({"Ce_mg_L": [5, 10, 20, 40, 80], "qe_mg_g": [1.8, 2.9, 4.7, 7.5, 11.9]})
+        df_ads = st.data_editor(default_ads, num_rows="dynamic", use_container_width=True)
+        kf, n_ads, r2_ads = fit_freundlich(df_ads["Ce_mg_L"], df_ads["qe_mg_g"])
+        a1, a2, a3 = st.columns(3)
+        a1.metric("Kf", f"{kf:.3f}")
+        a2.metric("n (Intensity)", f"{n_ads:.3f}")
+        a3.metric("R²", f"{r2_ads:.4f}")
+
+    with p3:
+        st.write("Input degradation rate constants **k (1/day)** at different temperatures (**°C**) to estimate **Ea** and **t₉₀**.")
+        default_arr = pd.DataFrame({"Temp_C": [25, 40, 50, 60], "k_per_day": [0.0004, 0.0018, 0.0042, 0.0095]})
+        df_arr = st.data_editor(default_arr, num_rows="dynamic", use_container_width=True)
+        ea_kj, k25, t90, slope, intercept = fit_arrhenius(df_arr["Temp_C"], df_arr["k_per_day"])
+        s1, s2, s3 = st.columns(3)
+        s1.metric("Activation Energy Ea (kJ/mol)", f"{ea_kj:.2f}")
+        s2.metric("Predicted k at 25°C (1/day)", f"{k25:.5f}")
+        s3.metric("Est. Shelf-Life t₉₀ (days)", f"{t90:.1f}")
+        inv_t = 1.0 / (df_arr["Temp_C"].values + 273.15)
+        ln_k = np.log(np.maximum(df_arr["k_per_day"].values, 1e-12))
+        fig_ar = go.Figure()
+        fig_ar.add_trace(go.Scatter(x=inv_t, y=ln_k, mode="markers", name="Observed", marker=dict(size=10)))
+        fig_ar.add_trace(go.Scatter(x=inv_t, y=intercept + slope * inv_t, mode="lines", name="Arrhenius Fit"))
+        fig_ar.update_layout(
+            title="Arrhenius Plot (ln k vs 1/T)",
+            xaxis_title="1/T (K⁻¹)",
+            yaxis_title="ln(k)",
+            height=360,
+        )
+        st.plotly_chart(fig_ar, use_container_width=True)
