@@ -274,3 +274,182 @@ with tab2:
                     margin=dict(l=40, r=20, t=45, b=40),
                     legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
                 )
+                with cols[idx % 2]:
+                    st.plotly_chart(fig_ind, use_container_width=True)
+                    st.caption(f"**Fitted Parameters:** {info['Parameters']}")
+        else:
+            st.error("CSV must contain 'Time' and 'Release_pct' columns.")
+
+    with sub_f2:
+        st.write("Compare Reference vs Test dissolution profiles using FDA/EMA-aligned **f1 (0–15)** and **f2 (50–100)**.")
+        default_f2 = pd.DataFrame({
+            "Time": [0.5, 1, 2, 4, 6, 8, 12],
+            "Ref_pct": [18, 30, 46, 65, 78, 86, 95],
+            "Test_pct": [16, 28, 43, 62, 75, 84, 93],
+        })
+        df_f2 = st.data_editor(default_f2, num_rows="dynamic", use_container_width=True)
+        f1, f2 = calculate_f1_f2(df_f2["Ref_pct"], df_f2["Test_pct"])
+        c1, c2, c3 = st.columns(3)
+        c1.metric("f1 (Difference Factor)", f"{f1:.2f}")
+        c2.metric("f2 (Similarity Factor)", f"{f2:.2f}")
+        c3.metric("Assessment", "Similar" if (f1 <= 15 and f2 >= 50) else "Different")
+
+# ==========================================================
+# TAB 3: QbD — FISHBONE, FMEA & DoE (SCREENING + RSM + 4 PLOTS)
+# ==========================================================
+with tab3:
+    q1, q2, q3 = st.tabs([
+        "Ishikawa (Fishbone)",
+        "FMEA Risk Matrix",
+        "DoE Suite (Screening, RSM & 4 Plots)",
+    ])
+
+    with q1:
+        problem = st.text_input("Target Response / Problem Statement", "Optimize Sustained-Release Dissolution")
+        ca, cb, cc = st.columns(3)
+        with ca:
+            mat = st.text_area("Material", "Polymer grade\nDrug solubility\nParticle size\nPlasticizer %")
+            meth = st.text_area("Method", "Granulation time\nCompression force\nDrying temp\nCoating speed")
+        with cb:
+            mach = st.text_area("Machine", "Tablet press speed\nBlender RPM\nAirflow\nDie/punch wear")
+            meas = st.text_area("Measurement", "Dissolution RPM\nMedia pH\nUV/HPLC calibration\nSampling time")
+        with cc:
+            env = st.text_area("Environment", "Relative humidity\nRoom temperature\nAirflow / dust")
+            man = st.text_area("Manpower", "Analyst training\nSOP adherence\nBatch sampling")
+        cats = {
+            k: [x.strip() for x in v.splitlines() if x.strip()]
+            for k, v in [
+                ("Material", mat), ("Method", meth), ("Machine", mach),
+                ("Measurement", meas), ("Environment", env), ("Manpower", man),
+            ]
+        }
+        fig_f = go.Figure(
+            go.Scatter(x=[0, 10], y=[0, 0], mode="lines", line=dict(color="#1f2937", width=4), showlegend=False)
+        )
+        fig_f.add_annotation(
+            x=10.2, y=0, text=f"<b>{problem}</b>", showarrow=False, xanchor="left",
+            bgcolor="#dbeafe", bordercolor="#1d4ed8", borderwidth=2, borderpad=8,
+            font=dict(size=13, color="#1e3a8a"),
+        )
+        for cat, xe, d in [
+            ("Material", 2.0, 1), ("Method", 5.2, 1), ("Machine", 8.4, 1),
+            ("Measurement", 2.0, -1), ("Environment", 5.2, -1), ("Manpower", 8.4, -1),
+        ]:
+            xs, ys = xe - 1.2, 3.0 * d
+            fig_f.add_trace(go.Scatter(
+                x=[xs, xe], y=[ys, 0], mode="lines", line=dict(color="#374151", width=2.5), showlegend=False,
+            ))
+            fig_f.add_annotation(x=xs, y=ys + 0.35 * d, text=f"<b>{cat}</b>", showarrow=False)
+            for i, item in enumerate(cats[cat][:5]):
+                fr = (i + 1) / (len(cats[cat][:5]) + 1)
+                bx, by = xs + fr * (xe - xs), ys * (1 - fr)
+                fig_f.add_trace(go.Scatter(
+                    x=[bx - 0.9, bx], y=[by, by], mode="lines", line=dict(color="#6b7280", width=1.2), showlegend=False,
+                ))
+                fig_f.add_annotation(
+                    x=bx - 0.95, y=by, text=item, showarrow=False, xanchor="right", font=dict(size=10.5),
+                )
+        fig_f.update_layout(
+            title="Ishikawa (Fishbone) Diagram",
+            xaxis=dict(visible=False, range=[-1.5, 13.8]),
+            yaxis=dict(visible=False, range=[-4.0, 4.0]),
+            height=480,
+            plot_bgcolor="white",
+        )
+        st.plotly_chart(fig_f, use_container_width=True)
+
+    with q2:
+        st.write("Score **Severity (S)**, **Occurrence (O)**, and **Detection (D)** (1–10) to rank critical process parameters.")
+        default_fmea = pd.DataFrame({
+            "Variable": ["Polymer %", "Compression Force", "Media pH", "Particle Size"],
+            "Severity (S)": [9, 7, 6, 8],
+            "Occurrence (O)": [6, 5, 3, 5],
+            "Detection (D)": [4, 4, 2, 5],
+        })
+        df_fmea = st.data_editor(default_fmea, num_rows="dynamic", use_container_width=True)
+        df_fmea["RPN (S×O×D)"] = df_fmea["Severity (S)"] * df_fmea["Occurrence (O)"] * df_fmea["Detection (D)"]
+        st.dataframe(df_fmea.sort_values("RPN (S×O×D)", ascending=False), use_container_width=True)
+
+    with q3:
+        st.subheader("DoE Suite: Screening, RSM & 4-Plot Optimization Dashboard")
+        doe_category = st.radio(
+            "Select DoE Phase",
+            ["Screening Designs (Filter Variables)", "RSM Designs (Optimize Sweet Spot)"],
+            horizontal=True,
+        )
+
+        if doe_category.startswith("Screening"):
+            scr_type = st.selectbox(
+                "Choose Screening Design",
+                [
+                    "Full Factorial (2^k)",
+                    "Fractional Factorial (2^(k-1))",
+                    "Plackett-Burman",
+                    "Taguchi (L8 / L9)",
+                ],
+            )
+            if scr_type == "Full Factorial (2^k)":
+                k = st.slider("Number of Factors (k)", 2, 4, 3)
+                df_design = generate_full_factorial(k)
+            elif scr_type == "Fractional Factorial (2^(k-1))":
+                k = st.slider("Number of Factors (k)", 3, 5, 4)
+                df_design = generate_fractional_factorial(k)
+            elif scr_type == "Plackett-Burman":
+                k = st.slider("Number of Factors (k)", 3, 11, 6)
+                df_design = generate_plackett_burman(k)
+            else:
+                arr = st.selectbox(
+                    "Taguchi Orthogonal Array",
+                    ["L8 (2-level, up to 7 factors)", "L9 (3-level, 4 factors)"],
+                )
+                df_design = generate_taguchi_array(arr)
+
+            rng = np.random.default_rng(7)
+            df_design["Response_Y"] = np.round(
+                70
+                + 8 * df_design["X1"]
+                - 5 * df_design["X2"]
+                + 3 * df_design["X1"] * df_design["X2"]
+                + rng.normal(0, 1.5, len(df_design)),
+                2,
+            )
+            edited_df = st.data_editor(df_design, num_rows="fixed", use_container_width=True)
+            st.download_button(
+                "Download Screening Matrix CSV",
+                edited_df.to_csv(index=False).encode("utf-8"),
+                "screening_design.csv",
+                "text/csv",
+            )
+            factor_cols = [c for c in edited_df.columns if c != "Response_Y"]
+            title_prefix = scr_type
+
+        else:
+            rsm_type = st.selectbox(
+                "Choose RSM Design",
+                [
+                    "Central Composite Design (CCD)",
+                    "Box-Behnken Design (BBD)",
+                    "Doehlert Design (Hexagonal)",
+                ],
+            )
+            if rsm_type.startswith("Central"):
+                df_rsm = generate_ccd(n_factors=2, alpha=1.414, center_points=3)
+            elif rsm_type.startswith("Box"):
+                df_rsm = generate_bbd(center_points=3)
+            else:
+                df_rsm = generate_doehlert(center_points=2)
+
+            df_rsm["Response_Y"] = np.round(
+                82
+                - 6 * df_rsm["X1"]
+                - 4 * df_rsm["X2"]
+                - 5 * (df_rsm["X1"] ** 2)
+                - 4 * (df_rsm["X2"] ** 2)
+                + 3 * df_rsm["X1"] * df_rsm["X2"],
+                2,
+            )
+            edited_df = st.data_editor(df_rsm, num_rows="dynamic", use_container_width=True)
+            st.download_button(
+                "Download RSM Matrix CSV",
+                edited_df.to_csv(index=False).encode("utf-8"),
+                "rsm_design.csv",
