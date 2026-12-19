@@ -2,5 +2,5 @@ streamlit
 numpy
 pandas
 scipy
-plotly
-kaleido>=1.0.0
+plotly<6.1
+kaleido==0.2.1
