@@ -24,8 +24,6 @@ from models import (
     wagner_nelson_fa,
 )
 st.set_page_config(page_title="PharmIQ Studio", layout="wide")
-
-
 def export_300dpi_button(fig, filename, label="📥 Download 300 DPI PNG"):
     """Renders a download button for a high-resolution (300 DPI) PNG of any Plotly figure."""
     try:
