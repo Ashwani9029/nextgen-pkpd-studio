@@ -382,4 +382,9 @@ with tab3:
                 "Download Screening Matrix CSV",
                 edited_df.to_csv(index=False).encode("utf-8"),
                 "screening_design.csv",
-                "text
+                st.download_button(
+                "Download Screening Matrix CSV",
+                edited_df.to_csv(index=False).encode("utf-8"),
+                "screening_design.csv",
+                "text/csv",
+            )
