@@ -453,3 +453,5 @@ with tab3:
                 "Download RSM Matrix CSV",
                 edited_df.to_csv(index=False).encode("utf-8"),
                 "rsm_design.csv",
+                "text/csv",
+            )
