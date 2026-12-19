@@ -24,8 +24,117 @@ from models import (
     wagner_nelson_fa,
 )
 
-st.set_page_config(page_title="Pharma Modeling & QbD Studio", layout="wide")
-st.title("Pharmaceutical PK/PD, Release Kinetics, QbD & Pre-Formulation Studio")
+st.markdown(
+    """
+    <style>
+    /* Faint molecular hexagon pattern on app canvas */
+    .stApp {
+        background-color: #F4F8FB;
+        background-image: radial-gradient(rgba(13, 148, 136, 0.08) 1px, transparent 1px),
+                          radial-gradient(rgba(15, 42, 68, 0.05) 1px, #F4F8FB 1px);
+        background-size: 32px 32px;
+        background-position: 0 0, 16px 16px;
+    }
+
+    /* Elevated white cards for KPI metrics */
+    [data-testid="stMetric"] {
+        background: #FFFFFF;
+        border: 1px solid #D9E6EE;
+        border-top: 4px solid #0D9488;
+        border-radius: 12px;
+        padding: 14px 18px;
+        box-shadow: 0 4px 12px rgba(15, 42, 68, 0.06);
+    }
+    [data-testid="stMetricLabel"] {
+        color: #475569 !important;
+        font-weight: 600;
+    }
+    [data-testid="stMetricValue"] {
+        color: #0F2A44 !important;
+    }
+
+    /* Sleek pill-style tabs */
+    .stTabs [data-baseweb="tab-list"] {
+        gap: 8px;
+        background-color: #E6F0F5;
+        padding: 6px;
+        border-radius: 10px;
+    }
+    .stTabs [data-baseweb="tab"] {
+        border-radius: 8px;
+        padding: 8px 16px;
+        color: #0F2A44;
+        font-weight: 600;
+    }
+    .stTabs [aria-selected="true"] {
+        background-color: #0D9488 !important;
+        color: #FFFFFF !important;
+    }
+
+    /* Hero banner styling */
+    .pharmiq-hero {
+        background: linear-gradient(120deg, #0F2A44 0%, #0D6E7A 60%, #0D9488 100%);
+        border-radius: 16px;
+        padding: 26px 32px;
+        color: #FFFFFF;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        box-shadow: 0 10px 24px rgba(15, 42, 68, 0.16);
+        margin-bottom: 18px;
+    }
+    .pharmiq-hero h1 {
+        margin: 0;
+        font-size: 2.2rem;
+        font-weight: 800;
+        letter-spacing: -0.5px;
+        color: #FFFFFF;
+    }
+    .pharmiq-hero p {
+        margin: 6px 0 0 0;
+        font-size: 1rem;
+        color: #CCFBF1;
+    }
+    .pharmiq-badge {
+        display: inline-block;
+        background: rgba(255, 255, 255, 0.16);
+        border: 1px solid rgba(255, 255, 255, 0.35);
+        color: #FFFFFF;
+        padding: 3px 10px;
+        border-radius: 999px;
+        font-size: 0.78rem;
+        margin-top: 10px;
+        margin-right: 6px;
+    }
+    </style>
+
+    <div class="pharmiq-hero">
+      <div>
+        <h1>PharmIQ Studio</h1>
+        <p>Integrated PK/PD, Release Kinetics, QbD/DoE &amp; Pre-Formulation Workbench</p>
+        <div>
+          <span class="pharmiq-badge">PK/PD &amp; IVIVC</span>
+          <span class="pharmiq-badge">7 Release Models</span>
+          <span class="pharmiq-badge">Screening &amp; RSM DoE</span>
+          <span class="pharmiq-badge">Stability &amp; Shelf-Life</span>
+        </div>
+      </div>
+      <div style="min-width:190px; text-align:right;">
+        <!-- Inline SVG: Capsule + Medical PK Curve + Molecular Hexagon -->
+        <svg width="195" height="90" viewBox="0 0 195 90" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <polygon points="35,10 55,22 55,46 35,58 15,46 15,22" stroke="#99F6E4" stroke-width="2" fill="rgba(255,255,255,0.06)"/>
+          <polygon points="75,32 95,44 95,68 75,80 55,68 55,44" stroke="#5EEAD4" stroke-width="2" fill="rgba(255,255,255,0.06)"/>
+          <path d="M105 70 Q120 12, 138 30 T185 65" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" fill="none"/>
+          <circle cx="122" cy="24" r="4" fill="#2DD4BF"/>
+          <circle cx="145" cy="40" r="4" fill="#2DD4BF"/>
+          <circle cx="170" cy="59" r="4" fill="#2DD4BF"/>
+          <rect x="115" y="10" width="72" height="66" rx="8" stroke="rgba(255,255,255,0.28)" stroke-width="1.5"/>
+        </svg>
+      </div>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
 
 tab1, tab2, tab3, tab4 = st.tabs([
     "1. PK/PD, Multi-Dose & IVIVC",
