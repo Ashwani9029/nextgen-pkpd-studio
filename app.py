@@ -23,9 +23,12 @@ from models import (
     simulate_pkpd,
     wagner_nelson_fa,
 )
+
 st.set_page_config(page_title="PharmIQ Studio", layout="wide")
+
+
 def export_300dpi_button(fig, filename, label="📥 Download 300 DPI PNG"):
-    """Renders a download button for a high-resolution (300 DPI) PNG of any Plotly figure."""
+    """Renders a download button for a high-resolution (300 DPI-equivalent) PNG of any Plotly figure."""
     try:
         img_bytes = fig.to_image(format="png", scale=3, width=1000, height=600)
         st.download_button(
@@ -37,6 +40,8 @@ def export_300dpi_button(fig, filename, label="📥 Download 300 DPI PNG"):
         )
     except Exception:
         st.caption("⚠️ Add `kaleido` to `requirements.txt` and reboot the app to enable 300 DPI PNG export.")
+
+
 st.markdown(
     """
     <style>
@@ -133,7 +138,6 @@ st.markdown(
         </div>
       </div>
       <div style="min-width:190px; text-align:right;">
-        <!-- Inline SVG: Capsule + Medical PK Curve + Molecular Hexagon -->
         <svg width="195" height="90" viewBox="0 0 195 90" fill="none" xmlns="http://www.w3.org/2000/svg">
           <polygon points="35,10 55,22 55,46 35,58 15,46 15,22" stroke="#99F6E4" stroke-width="2" fill="rgba(255,255,255,0.06)"/>
           <polygon points="75,32 95,44 95,68 75,80 55,68 55,44" stroke="#5EEAD4" stroke-width="2" fill="rgba(255,255,255,0.06)"/>
@@ -245,18 +249,22 @@ with tab1:
             fig.update_yaxes(title_text="Effect (%)", secondary_y=True)
             st.plotly_chart(fig, use_container_width=True)
 
-            export_df = pd.DataFrame({
-                "Time_h": time_grid,
-                "Cp_mg_L": cp,
-                "Ce_mg_L": ce,
-                "Effect_pct": effect,
-            })
-            st.download_button(
-                "Download PK/PD CSV",
-                export_df.to_csv(index=False).encode("utf-8"),
-                "pkpd_results.csv",
-                "text/csv",
-            )
+            b1, b2 = st.columns(2)
+            with b1:
+                export_df = pd.DataFrame({
+                    "Time_h": time_grid,
+                    "Cp_mg_L": cp,
+                    "Ce_mg_L": ce,
+                    "Effect_pct": effect,
+                })
+                st.download_button(
+                    "Download PK/PD CSV",
+                    export_df.to_csv(index=False).encode("utf-8"),
+                    "pkpd_results.csv",
+                    "text/csv",
+                )
+            with b2:
+                export_300dpi_button(fig, "pharmiq_pkpd_profile", "📥 Export PK/PD (300 DPI PNG)")
 
         with st2:
             fig_h = go.Figure(go.Scatter(x=cp, y=effect, mode="lines+markers", line=dict(color="#2ca02c")))
@@ -267,6 +275,7 @@ with tab1:
                 height=420,
             )
             st.plotly_chart(fig_h, use_container_width=True)
+            export_300dpi_button(fig_h, "pharmiq_hysteresis", "📥 Export Hysteresis (300 DPI PNG)")
 
         with st3:
             st.write("Level A IVIVC using **Wagner–Nelson** deconvolution (`Fa` vs `Fd`).")
@@ -296,6 +305,7 @@ with tab1:
                     height=390,
                 )
                 st.plotly_chart(fig_iv, use_container_width=True)
+                export_300dpi_button(fig_iv, "pharmiq_ivivc_correlation", "📥 Export IVIVC (300 DPI PNG)")
 
         with st4:
             st.write("Upload observed plasma data (`Time`, `Conc`) to compute **R², RMSE, AFE, and AAFE**.")
@@ -399,6 +409,11 @@ with tab2:
                 with cols[idx % 2]:
                     st.plotly_chart(fig_ind, use_container_width=True)
                     st.caption(f"**Fitted Parameters:** {info['Parameters']}")
+                    export_300dpi_button(
+                        fig_ind,
+                        f"pharmiq_{mname.lower().replace('-', '_')}",
+                        f"📥 {mname} (300 DPI)",
+                    )
         else:
             st.error("CSV must contain 'Time' and 'Release_pct' columns.")
 
@@ -479,6 +494,7 @@ with tab3:
             plot_bgcolor="white",
         )
         st.plotly_chart(fig_f, use_container_width=True)
+        export_300dpi_button(fig_f, "pharmiq_fishbone", "📥 Export Fishbone (300 DPI PNG)")
 
     with q2:
         st.write("Score **Severity (S)**, **Occurrence (O)**, and **Detection (D)** (1–10) to rank critical process parameters.")
@@ -580,7 +596,6 @@ with tab3:
             factor_cols = [c for c in edited_df.columns if c != "Response_Y"]
             title_prefix = rsm_type
 
-        # 4-PLOT OPTIMIZATION DASHBOARD (2 x 2 GRID)
         if len(edited_df) >= 6 and {"X1", "X2"}.issubset(edited_df.columns):
             coeffs, r2_doe, _ = fit_quadratic_rsm(
                 edited_df["X1"], edited_df["X2"], edited_df["Response_Y"]
@@ -614,6 +629,7 @@ with tab3:
                     xaxis_title="X1 (coded)", yaxis_title="X2 (coded)", height=400,
                 )
                 st.plotly_chart(fig_contour, use_container_width=True)
+                export_300dpi_button(fig_contour, "pharmiq_contour", "📥 Contour (300 DPI)")
 
             with row1_col2:
                 fig_3d = go.Figure(data=[go.Surface(x=G1, y=G2, z=Z, colorscale="Viridis")])
@@ -623,6 +639,7 @@ with tab3:
                     height=400,
                 )
                 st.plotly_chart(fig_3d, use_container_width=True)
+                export_300dpi_button(fig_3d, "pharmiq_3d_surface", "📥 3D Surface (300 DPI)")
 
             with row2_col1:
                 x1_line = np.linspace(edited_df["X1"].min(), edited_df["X1"].max(), 25)
@@ -651,6 +668,7 @@ with tab3:
                     height=380, hovermode="x unified",
                 )
                 st.plotly_chart(fig_inter, use_container_width=True)
+                export_300dpi_button(fig_inter, "pharmiq_interaction", "📥 Interaction (300 DPI)")
 
             with row2_col2:
                 if doe_category.startswith("Screening"):
@@ -673,6 +691,7 @@ with tab3:
                     xaxis_title="|Effect Size / Coefficient|", yaxis_title="Term", height=380,
                 )
                 st.plotly_chart(fig_pareto, use_container_width=True)
+                export_300dpi_button(fig_pareto, "pharmiq_pareto", "📥 Pareto (300 DPI)")
 
 # ==========================================================
 # TAB 4: PRE-FORMULATION & STABILITY
@@ -723,3 +742,4 @@ with tab4:
             height=360,
         )
         st.plotly_chart(fig_ar, use_container_width=True)
+        export_300dpi_button(fig_ar, "pharmiq_arrhenius", "📥 Export Arrhenius (300 DPI PNG)")
